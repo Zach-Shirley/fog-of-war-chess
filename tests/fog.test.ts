@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { chooseBotMove } from "../src/bot";
 import { createEngine, parseSquare, type GameState } from "../src/engine";
-import { fogOfWarChess, visibility, type FogExtra } from "../src/variant/fog";
+import { exposure, fogOfWarChess, visibility, type FogExtra } from "../src/variant/fog";
 
 const engine = createEngine(fogOfWarChess);
 type S = GameState<FogExtra>;
@@ -94,6 +94,29 @@ describe("bot", () => {
     expect(chooseBotMove(engine, a, "hard", { random: seeded(3), timeLimitMs: 10_000, maxDepth: 3 })).toBe(
       chooseBotMove(engine, b, "hard", { random: seeded(3), timeLimitMs: 10_000, maxDepth: 3 })
     );
+  });
+
+  it("works out what took its piece on a square it cannot see", () => {
+    // Black's rook takes the bishop on e6. White cannot see e6 afterwards, but knows its bishop
+    // was taken there, and the remembered rook on e8 is the piece that could have done it.
+    const start = engine.fromFen("4r2k/8/4B3/8/8/8/P7/4K3 w - - 0 1");
+    const s = play(start, "a2a3", "e8e6");
+    expect(visibleNames(s, "white")).not.toContain("e6");
+    const belief = fogOfWarChess.botState!(s, "white", () => 0, engine.std);
+    expect(belief.board[sq("e6").row][sq("e6").col]).toMatchObject({ player: "black", kind: "rook" });
+    expect(belief.board[sq("e8").row][sq("e8").col]).toBeNull();
+    // The human's view is unchanged: the ghost stays where the rook was last seen.
+    expect(engine.view(s, "white").ghosts.some((g) => g.to.row === sq("e8").row && g.to.col === sq("e8").col)).toBe(true);
+  });
+
+  it("counts a sheltered king as safer than an exposed one", () => {
+    const board = engine.fromFen("4k3/8/8/8/8/8/3PPP2/3QKB2 w - - 0 1").board;
+    const open = engine.fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1").board;
+    expect(exposure(board, sq("e1"))).toBeLessThan(exposure(open, sq("e1")));
+    // Same material, but White's king is out in the open: a worse position for White.
+    const sheltered = engine.fromFen("4k3/3ppp2/8/8/8/8/3PPP2/4K3 w - - 0 1");
+    const exposed = engine.fromFen("4k3/3ppp2/8/8/4K3/8/3PPP2/8 w - - 0 1");
+    expect(fogOfWarChess.evaluate!(exposed, "white", engine.std)).toBeLessThan(fogOfWarChess.evaluate!(sheltered, "white", engine.std));
   });
 
   it("captures the king when it can see it", () => {

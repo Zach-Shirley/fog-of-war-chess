@@ -77,6 +77,25 @@ function updateMemory(state: GameState<FogExtra>, std: StdRules): FogExtra {
 
 const kingOf = (state: GameState, player: Player) => findKind(state.board, player, "king");
 
+// King exposure: how many squares a queen standing on the king's square could reach. Every open
+// line is a line an unseen bishop, rook or queen can strike down, so the bot keeps its king covered.
+const KING_EXPOSURE_WEIGHT = 4;
+const LINES = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+export function exposure(board: Board, king: { row: number; col: number }): number {
+  let open = 0;
+  for (const [dr, dc] of LINES) {
+    let row = king.row + dr;
+    let col = king.col + dc;
+    while (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
+      open += 1;
+      if (board[row][col]) break;
+      row += dr;
+      col += dc;
+    }
+  }
+  return open;
+}
+
 // Every enemy piece where it starts: both players know the opening position.
 function initialMemory(board: Board, player: Player): Memory {
   const memory: Memory = {};
@@ -86,6 +105,39 @@ function initialMemory(board: Board, player: Player): Memory {
     })
   );
   return memory;
+}
+
+// When an enemy move took one of your pieces, you know an enemy piece stood on that square a
+// moment ago, even if you cannot see it now. For the enemy's last few moves that captured on a
+// square the bot cannot see, it assumes the most dangerous remembered piece that could have made
+// the capture did, and moves its belief about that piece there. It uses only what a player knows:
+// which of their pieces vanished and where, and their own memory. Changes `board` in place.
+const DEDUCE_MOVES = 3;
+function deduceCapturers(state: GameState, me: Player, board: Board, std: StdRules) {
+  const enemy = opponentOf(me);
+  const visible = visibility(state, me, std);
+  let looked = 0;
+  for (let i = state.moveLog.length - 1; i >= 0 && looked < DEDUCE_MOVES; i -= 1) {
+    const entry = state.moveLog[i];
+    if (entry.player !== enemy) continue;
+    looked += 1;
+    const to = entry.to;
+    if (!entry.captured.length || !to || visible[index(to.row, to.col)] || board[to.row][to.col]) continue;
+    // Put the lost piece back for a moment, so the believed enemy pieces' captures onto it show up.
+    const probeBoard = board.map((row) => row.slice());
+    probeBoard[to.row][to.col] = { id: "lost", player: me, kind: entry.captured[0] };
+    const probe = { ...state, board: probeBoard, currentPlayer: enemy, enPassant: null };
+    const capturers = std
+      .pseudoLegalMoves(probe, enemy)
+      .filter((move) => move.to.row === to.row && move.to.col === to.col && move.captures.length > 0)
+      .map((move) => ({ move, piece: board[move.from.row][move.from.col]! }))
+      .filter((entry) => entry.piece && entry.piece.player === enemy);
+    if (!capturers.length) continue;
+    const value = (kind: PieceKind) => (kind === "king" ? 1 : std.pieceValue(kind));
+    const pick = capturers.sort((a, b) => value(b.piece.kind) - value(a.piece.kind))[0];
+    board[pick.move.from.row][pick.move.from.col] = null;
+    board[to.row][to.col] = pick.piece;
+  }
 }
 
 const PIECE_LETTER: Record<PieceKind, string> = { king: "K", queen: "Q", rook: "R", bishop: "B", knight: "N", pawn: "P" };
@@ -118,7 +170,7 @@ export const fogOfWarChess = defineVariant<FogExtra>({
     },
     {
       title: "Last seen",
-      text: "Faded pieces marked ? show where you last saw an enemy piece. They may have moved since. At the start every enemy piece is a ghost on its home square, because you know where the game begins. The move list hides your opponent's moves until the game ends."
+      text: "Faded pieces marked ? show where you last saw an enemy piece. They may have moved since. At the start every enemy piece is a ghost on its home square, because you know where the game begins. The move list hides your opponent's moves until the game ends: ? for a quiet move, ?xP (or ?xN and so on) when they took one of your pieces, because you notice your own losses."
     }
   ],
   credit:
@@ -147,9 +199,12 @@ export const fogOfWarChess = defineVariant<FogExtra>({
   },
 
   evaluate(state, me, std) {
-    if (!kingOf(state, me)) return -90_000;
-    if (!kingOf(state, opponentOf(me))) return 90_000;
-    return std.evaluate(state, me);
+    const mine = kingOf(state, me);
+    const theirs = kingOf(state, opponentOf(me));
+    if (!mine) return -90_000;
+    if (!theirs) return 90_000;
+    // An exposed king is far more dangerous when you cannot see what is aiming at it.
+    return std.evaluate(state, me) - KING_EXPOSURE_WEIGHT * (exposure(state.board, mine) - exposure(state.board, theirs));
   },
 
   view(state, viewer, std) {
@@ -188,8 +243,9 @@ export const fogOfWarChess = defineVariant<FogExtra>({
     return { ...full, board, fog, ghosts, lastMove, checkSquare: null, moveLog: logFor(full.moveLog, viewer), notice };
   },
 
-  // The bot believes every remembered enemy piece is still where it was last seen.
-  botState(state, me) {
+  // The bot believes every remembered enemy piece is still where it was last seen, plus what its
+  // own losses prove (see deduceCapturers).
+  botState(state, me, _random, std) {
     const memory = state.extra.seen[me];
     const board: Board = state.board.map((row) => row.map((piece) => (piece && piece.player === me ? piece : null)));
     const enemy = opponentOf(me);
@@ -199,6 +255,7 @@ export const fogOfWarChess = defineVariant<FogExtra>({
       const col = entry.at % BOARD_SIZE;
       if (!board[row][col]) board[row][col] = { id, player: enemy, kind: entry.kind };
     }
+    deduceCapturers(state, me, board, std);
     return { ...state, board };
   }
 });

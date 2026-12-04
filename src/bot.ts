@@ -96,8 +96,9 @@ export function chooseBotMove(engine: Engine, realState: GameState, level: BotLe
     return { option, next, fixed, score: 0 };
   });
 
+  const memory = new SearchMemory();
   for (let depth = 1; depth <= maxDepth; depth += 1) {
-    const search = new Search(engine, deadline, now, depth + MAX_EXTENSION_PLIES);
+    const search = new Search(engine, deadline, now, depth + MAX_EXTENSION_PLIES, memory);
     const scored: Root[] = [];
     let alpha = -Infinity;
     for (const entry of root) {
@@ -134,6 +135,23 @@ function withCount(engine: Engine, parent: GameState, child: GameState): GameSta
   return { ...child, positionCounts: { ...parent.positionCounts, [key]: (parent.positionCounts[key] ?? 0) + 1 } };
 }
 
+// What the search remembers between iterative-deepening passes of one bot move: a transposition
+// table (positions already searched, keyed by the engine's position key), killer moves (quiet
+// moves that refuted a line at the same depth) and a history score per quiet move.
+type Bound = "exact" | "lower" | "upper";
+type TableEntry = { depth: number; score: number; bound: Bound; best: string | null };
+const TABLE_LIMIT = 300_000;
+// Mate scores are stored relative to the node, so a mate found through another path keeps its distance.
+const MATE_ZONE = WIN_SCORE - 1_000;
+const toTable = (score: number, ply: number) => (score >= MATE_ZONE ? score + ply : score <= -MATE_ZONE ? score - ply : score);
+const fromTable = (score: number, ply: number) => (score >= MATE_ZONE ? score - ply : score <= -MATE_ZONE ? score + ply : score);
+
+export class SearchMemory {
+  table = new Map<string, TableEntry>();
+  killers: string[][] = [];
+  history = new Map<string, number>();
+}
+
 class Search {
   timedOut = false;
   private nodes = 0;
@@ -142,12 +160,18 @@ class Search {
     private readonly engine: Engine,
     private readonly deadline: number,
     private readonly now: () => number,
-    private readonly maxPly: number
+    private readonly maxPly: number,
+    private readonly memory: SearchMemory = new SearchMemory()
   ) {}
 
   private tick() {
     if (++this.nodes % 128 === 0 && this.now() > this.deadline) this.timedOut = true;
     return this.timedOut;
+  }
+
+  // A child's score from the parent's side; a multi-step turn keeps the same side to move.
+  private child(next: GameState, sameSide: boolean, depth: number, alpha: number, beta: number, ply: number): number {
+    return sameSide ? this.negamax(next, depth, alpha, beta, ply) : -this.negamax(next, depth, -beta, -alpha, ply);
   }
 
   // Score of `state` for the side to move.
@@ -166,19 +190,54 @@ class Search {
     if (inCheck && depth <= 0 && ply < this.maxPly) depth = 1;
     if (depth <= 0) return this.quiesce(state, alpha, beta, 0);
 
-    const children = orderChildren(engine, state, optionsOf(engine, state, moves, actions), depth >= 2);
+    const key = engine.std.positionKey(state);
+    const hit = this.memory.table.get(key);
+    if (hit && hit.depth >= depth) {
+      const stored = fromTable(hit.score, ply);
+      if (hit.bound === "exact") return stored;
+      if (hit.bound === "lower" && stored >= beta) return stored;
+      if (hit.bound === "upper" && stored <= alpha) return stored;
+    }
+
+    const alphaStart = alpha;
+    const killers = this.memory.killers[ply] ?? [];
+    const children = orderChildren(engine, state, optionsOf(engine, state, moves, actions), depth >= 2, hit?.best ?? null, killers, this.memory.history);
     let best = -Infinity;
+    let bestId: string | null = null;
+    let first = true;
     for (const child of children) {
       const next = child.next ?? play(engine, state, child.option);
-      const score =
-        next.currentPlayer === player
-          ? this.negamax(next, depth - 1, alpha, beta, ply + 1)
-          : -this.negamax(next, depth - 1, -beta, -alpha, ply + 1);
+      const sameSide = next.currentPlayer === player;
+      const childDepth = depth - 1;
+      let score: number;
+      if (first) {
+        score = this.child(next, sameSide, childDepth, alpha, beta, ply + 1);
+      } else {
+        // Principal variation search: prove the move is no better with a null window, and only
+        // search it fully if it might be.
+        score = this.child(next, sameSide, childDepth, alpha, alpha + 1, ply + 1);
+        if (!this.timedOut && score > alpha && score < beta) score = this.child(next, sameSide, childDepth, alpha, beta, ply + 1);
+      }
+      first = false;
       if (this.timedOut) return 0;
-      if (score > best) best = score;
+      if (score > best) {
+        best = score;
+        bestId = child.option.id;
+      }
       if (score > alpha) alpha = score;
-      if (alpha >= beta) break;
+      if (alpha >= beta) {
+        const move = child.option.move;
+        if (move && !move.captures.length && !move.promotion) {
+          if (killers[0] !== child.option.id) this.memory.killers[ply] = [child.option.id, killers[0]].filter(Boolean) as string[];
+          this.memory.history.set(child.option.id, (this.memory.history.get(child.option.id) ?? 0) + depth * depth);
+        }
+        break;
+      }
     }
+
+    if (this.memory.table.size >= TABLE_LIMIT) this.memory.table.clear();
+    const bound: Bound = best <= alphaStart ? "upper" : best >= beta ? "lower" : "exact";
+    this.memory.table.set(key, { depth, score: toTable(best, ply), bound, best: bestId });
     return best;
   }
 
@@ -236,19 +295,37 @@ function orderMoves(engine: Engine, state: GameState, moves: Move[]): Move[] {
     .map((entry) => entry.move);
 }
 
-// Like orderMoves, and with `withChecks` it also plays each move to rank checking moves early.
-// The played states are returned so the search does not make them twice.
+// Search order: the best move remembered for this position, then captures and promotions (in
+// orderMoves order), then checks (with `withChecks`, which plays each move to find them and
+// returns the played states so the search does not make them twice), then killer moves, then
+// quiet moves by history score.
 type Child = { option: Option; next: GameState | null; score: number };
-function orderChildren(engine: Engine, state: GameState, options: Option[], withChecks: boolean): Child[] {
+function orderChildren(
+  engine: Engine,
+  state: GameState,
+  options: Option[],
+  withChecks: boolean,
+  tableBest: string | null,
+  killers: string[],
+  history: Map<string, number>
+): Child[] {
   return options
     .map((option, index): Child => {
       // optionsOf already ordered moves; keep that order as the base score.
       let score = -index;
       let next: GameState | null = null;
-      if (withChecks && option.move) {
-        next = play(engine, state, option);
-        if (next.currentPlayer !== state.currentPlayer && engine.isInCheck(next, next.currentPlayer)) score += 9_000;
-        else if (option.move.captures.length > 0 || option.move.promotion) score += 9_000;
+      const move = option.move;
+      const tactical = Boolean(move && (move.captures.length > 0 || move.promotion));
+      if (option.id === tableBest) score += 1_000_000;
+      if (tactical) score += 20_000;
+      else if (move) {
+        if (withChecks) {
+          next = play(engine, state, option);
+          if (next.currentPlayer !== state.currentPlayer && engine.isInCheck(next, next.currentPlayer)) score += 9_000;
+        }
+        if (option.id === killers[0]) score += 8_000;
+        else if (option.id === killers[1]) score += 7_900;
+        else score += Math.min(history.get(option.id) ?? 0, 6_000);
       }
       return { option, next, score };
     })

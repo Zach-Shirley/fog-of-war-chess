@@ -21,7 +21,7 @@ export function MaterialStrip({ view, player }: { view: PlayerView; player: Play
     .join(", ");
 
   return (
-    <span className={`material-strip takes-${enemy}`} aria-label={`Captured ${summary || "nothing"}${lead > 0 ? `, ahead by ${lead}` : ""}`}>
+    <span className={`material-strip takes-${enemy}`} aria-label={`Captured ${summary || "nothing"}${lead > 0 ? `, ahead by ${lead} in material` : ""}`}>
       {ORDER.map((kind) => {
         const group = taken.filter((k) => k === kind);
         if (group.length === 0) return null;
@@ -33,7 +33,7 @@ export function MaterialStrip({ view, player }: { view: PlayerView; player: Play
           </span>
         );
       })}
-      {lead > 0 ? <span className="material-lead">+{lead}</span> : null}
+      {lead > 0 ? <span className="material-lead" title={`Ahead by ${lead} in material: pawn 1, knight or bishop 3, rook 5, queen 9`}>+{lead}</span> : null}
     </span>
   );
 }

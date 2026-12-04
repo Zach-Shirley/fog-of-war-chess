@@ -739,6 +739,11 @@ img {
     border-width: 1px 0 0;
     border-radius: var(--r-xl) var(--r-xl) 0 0;
     animation-name: sheet-in;
+    /* A sheet taller than the screen scrolls inside itself: the backdrop aligns it to the
+       bottom, so any overflow above would be out of reach. */
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .option-cards button small {

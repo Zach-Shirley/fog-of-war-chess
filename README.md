@@ -4,7 +4,7 @@ Chess in the dark. You only see the squares your pieces can reach, there is no c
 
 **Live:** https://fog-of-war-chess-game.vercel.app
 
-**Status:** Playable v1.0 (2026-12-03). Full fog-of-war rules, a bot that plays only from what it has seen, pass-and-play with a hand-over screen, an offline-installable app, and a phone layout.
+**Status:** v1.1 (2026-12-04). Full fog-of-war rules, a bot that plays only from what it has seen, pass-and-play with a hand-over screen, an offline-installable app, and a phone layout.
 
 ![A game in progress: the fog, last-seen ghosts and the hidden move list](docs/screenshots/game.webp)
 
@@ -28,6 +28,12 @@ Modes: **Play a Bot** (Easy, Medium, Hard, as either colour) or **Pass & Play** 
 ## The bot
 
 The bot never reads the fog. It keeps the same memory you see: where it last saw each enemy piece. It plays as if every remembered piece were still there. Its legal moves are exactly the moves you would be offered in its place: every square it can move to is, by the rules, a square it can see.
+
+It also keeps its king covered. Its evaluation counts the open lines around each king, because an open line is one that an unseen bishop, rook or queen can strike down. The first play-test caught the bot leaving its king on a diagonal it could not see; v1.1 added this term.
+
+It draws conclusions from its losses. When one of its pieces is taken on a square it cannot see, it knows an enemy piece stood there. It assumes the most dangerous remembered piece that could have made the capture did, and plans around it. It uses only what a player knows: which piece vanished, where, and its own memory. A self-play game showed why this matters: a bot lost its king to a rook that had just taken its bishop, because it still believed the rook was on its home square.
+
+v1.1 also gave the search a transposition table, killer moves and principal variation search. Fog games swing on what each side happens to see. In a 16-game match at 0.3 s a move, the v1.1 bot and the v1.0 bot won 8 each, so the gain is not measurable at that sample size. The changes fix specific blind spots rather than raising a score.
 
 ## Run it locally
 
@@ -69,6 +75,11 @@ The game was copied from the Foundry [chess starter](https://github.com/Zach-Shi
     - It checked the fog six times: every visible enemy piece was a capture it could make, and none appeared on a fogged square.
     - The move list hid Black's moves until the end, undo was disabled, phone width played by tap, and the console showed no errors.
     - From its notes, the rules card now explains the starting-square ghosts and castling, and the end screen labels the material score.
+- **Second play-test (v1.1, 2026-12-04):** a Claude Haiku tester played the live site against Hard and Medium, with Pass & Play and phone width. Its findings:
+  - It read "?xP" in the move list as a leak. It is intended: the piece taken was yours, so you already know. The rules card now says so.
+  - It reported a White move it never made. Another tester was clicking in its tab at the time, so this was not a game bug.
+  - Hard left its king open on a diagonal from a bishop it could not see, and lost it. That led to the king-cover term above.
+  - No horizontal overflow at phone width; dialogs on a phone now scroll inside the screen.
 - **Not tested:** real phones and tablets, installing the app on iOS.
 
 ## Known limitations
