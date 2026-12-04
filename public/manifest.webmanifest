@@ -1,0 +1,16 @@
+{
+  "name": "Fog of War Chess",
+  "short_name": "Fog of War",
+  "description": "Fog of War Chess: you only see the squares your pieces can reach. Capture the king to win. Play a bot or a friend on one screen. Works offline.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0607",
+  "theme_color": "#0a0607",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

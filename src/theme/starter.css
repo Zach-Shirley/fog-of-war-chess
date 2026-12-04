@@ -1,0 +1,165 @@
+/* Starter additions: ghosts, the hand-over cover, notices, turn actions, piece badges and
+   themed scrollbars. */
+
+/* Themed scrollbars: a dark track with a crimson-tinted thumb that lights up on hover. */
+html {
+  scrollbar-color: color-mix(in srgb, var(--accent) 45%, var(--ink-4)) transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, var(--ink-4)), var(--ink-4));
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+  background-clip: content-box;
+}
+
+.board-stage {
+  position: relative;
+}
+
+.board-hidden .board {
+  filter: blur(14px) saturate(0.4) brightness(0.55);
+  transition: filter 240ms var(--ease-out);
+}
+
+.handover {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text);
+  border-radius: var(--r-lg);
+  background: radial-gradient(closest-side, rgba(10, 6, 7, 0.82), rgba(10, 6, 7, 0.4));
+}
+
+.handover strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 3vw, 1.8rem);
+}
+
+.handover p {
+  max-width: 30ch;
+  color: var(--text-soft);
+}
+
+/* Ghosts: possible pieces drawn translucent with a cool glow (hidden-information variants). */
+.ghost-piece {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ghost-piece img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  opacity: 0.45;
+  filter: drop-shadow(0 0 8px var(--ghost-glow)) saturate(0.6);
+  animation: ghost-drift 2.4s ease-in-out infinite;
+}
+
+.ghost-label,
+.ghost-origin-label {
+  position: absolute;
+  top: 6%;
+  right: 8%;
+  min-width: 1.5em;
+  padding: 0.1em 0.4em;
+  font: 700 clamp(9px, 1.4vw, 12px) / 1.4 var(--font-display);
+  color: #04131d;
+  text-align: center;
+  border-radius: var(--r-pill);
+  background: var(--ghost);
+  box-shadow: 0 0 10px var(--ghost-glow);
+}
+
+.ghost-origin-label {
+  top: auto;
+  bottom: 6%;
+  opacity: 0.75;
+}
+
+.ghost-origin-square::after {
+  position: absolute;
+  inset: 12%;
+  content: "";
+  border: 2px dashed var(--ghost);
+  border-radius: 30%;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+@keyframes ghost-drift {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-3%) scale(1.02);
+  }
+}
+
+/* Piece badges (variant UI). */
+.piece-badge {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  z-index: 3;
+  display: grid;
+  min-width: 1.6em;
+  height: 1.6em;
+  place-items: center;
+  font: 700 clamp(9px, 1.3vw, 12px) / 1 var(--font-display);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--ink-2);
+}
+
+.view-notice {
+  padding: 10px 14px;
+  font-size: 0.86rem;
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--ghost) 40%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ghost) 10%, transparent);
+}
+
+.variant-panel {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--glass);
+}
+
+.turn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.turn-actions .button {
+  padding: 8px 14px;
+}
+
+.rules-credit {
+  margin-top: 12px;
+  color: var(--text-mute);
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-piece img {
+    animation: none;
+  }
+}

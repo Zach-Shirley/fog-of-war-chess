@@ -1,0 +1,93 @@
+# Fog of War Chess
+
+Chess in the dark. You only see the squares your pieces can reach, there is no check, and you win by capturing the king.
+
+**Live:** https://fog-of-war-chess.vercel.app
+
+**Status:** Playable v1.0 (2026-12-03). Full fog-of-war rules, a bot that plays only from what it has seen, pass-and-play with a hand-over screen, an offline-installable app, and a phone layout.
+
+![A game in progress: the fog, last-seen ghosts and the hidden move list](docs/screenshots/game.webp)
+
+**In short:** you see your own pieces and every square they could move to. The rest is fog. Faded "?" pieces show where you last saw the enemy. Find their king and take it.
+
+![Home screen](docs/screenshots/home.webp)
+
+<img src="docs/screenshots/phone-game.webp" alt="Phone layout" width="300" />
+
+## How to play
+
+1. **You see what you can reach.** You see your own pieces and every square they could move to this turn. That includes any enemy piece you could capture, since a capture is a move. Everything else is drifting fog.
+2. **Capture the king.** There is no check and no checkmate. Kings may walk into danger. You win by capturing the enemy king, and you lose if yours is captured.
+3. **Castling and the rest.** Castling is allowed out of, through and into attack. Pawns, promotion and en passant work as usual. A side with no legal move at all is stalemated, which is a draw. Repetition and the fifty-move rule also draw.
+4. **Last seen.** Faded pieces marked **?** show where you last saw each enemy piece. They may have moved since. Your opponent's moves show as **?** in the move list, or **?xP** when they took one of your pieces. The whole game is revealed at the end.
+
+The side panel counts the enemy pieces in sight and the ones lost in the fog. A soft ping plays when a new enemy piece comes into view.
+
+Modes: **Play a Bot** (Easy, Medium, Hard, as either colour) or **Pass & Play** on one device. Pass & Play covers the board between turns. Undo is off in both modes, because it would let you scout through the fog and take the move back.
+
+## The bot
+
+The bot never reads the fog. It keeps the same memory you see: where it last saw each enemy piece. It plays as if every remembered piece were still there. Its legal moves are exactly the moves you would be offered in its place: every square it can move to is, by the rules, a square it can see.
+
+## Run it locally
+
+```powershell
+npm install
+npm run dev        # http://127.0.0.1:5173
+npm test           # engine, perft, bot and Fog of War rule tests
+npm run build      # type-check and build to dist/ (with the offline service worker)
+```
+
+Build for a sub-path (what the Foundry Arcade does): `npx vite build --base=/play/fog-of-war-chess/`. You can also set `$env:BASE_PATH="/play/fog-of-war-chess/"` before `npm run build`.
+
+## How it works
+
+The game was copied from the Foundry [chess starter](https://github.com/Zach-Shirley/chess-starter) and adds one variant file on top: [`src/variant/fog.ts`](src/variant/fog.ts).
+
+- **True board.** The engine keeps one true board. `royal: null` turns off check, so every pseudo-legal move is legal, and `outcome` ends the game when a king is gone.
+- **Visibility.** `visibility(state, player)` is your own squares plus the destination of every pseudo-legal move. En passant counts only for the side to move.
+- **Memory.** `applyMove` updates each player's memory of last-seen enemy pieces in `state.extra`. A memory is forgotten once its square is visible and the piece is gone.
+- **View.** `view(state, viewer)` hides enemy pieces in the fog and adds the fog map. It also turns memories into "last seen" ghosts and masks the opponent's moves in the log.
+- **Bot belief.** `botState` builds the bot's position from its own pieces and its memory.
+- **Display.** The fog, ghosts and sight panel are in [`src/variant/ui.tsx`](src/variant/ui.tsx), [`src/variant/fogUi.tsx`](src/variant/fogUi.tsx) and [`src/theme/variant.css`](src/theme/variant.css). Starter changes:
+  - `PlayerView.fog` and `Ghost.style` were added.
+  - Under fog, the material lead is counted from captures, not the visible board.
+  - Undo is off whenever information is hidden.
+
+## Verification
+
+- **Automated (`npm test`, 115 tests):** the starter's perft, rules and bot suites, plus 11 Fog of War tests:
+  - **Visibility:** each side sees ranks 1 to 4 (or 5 to 8) at the start, with all 16 enemy pieces remembered. A capture you could make shows its target, and a blocked pawn does not see its blocker.
+  - **No check:** a king may walk into attack, castling through attack is allowed, and capturing the king wins. Perft from the start is 20 / 400 / 8,902 (the same as standard chess at these depths, since no king can be taken yet).
+  - **Memory and the log:** a piece that moves into the fog is remembered where it was last seen. The opponent's moves show as "?" and "?xP", and the full log appears at game end.
+  - **Bot:** its belief, and its move, are the same whatever happened out of its sight. It captures a visible king. Bot-vs-bot games stay legal and plain JSON.
+- **Browser:**
+  - The starter's `npm run e2e` played a full UI game against the Hard bot.
+  - `node scripts/screenshots.mjs` played games at desktop and phone width with no console errors.
+  - A Claude Haiku browser tester played the live site. Results are in the session report.
+- **Not tested:** real phones and tablets, installing the app on iOS.
+
+## Known limitations
+
+- No online play yet. The engine is ready for it: `view(state, seat)` is exactly what a server would send each player.
+- The bot's memory model is simple. It assumes unseen pieces have not moved, and does not reason about where they could have gone.
+- Threefold repetition is judged on the true board, so a player may not see a repetition coming.
+
+## Story
+
+Zach is building a family of chess variants for the Foundry Arcade, one repo per variant, all copied from a shared starter. Fog of War Chess was built on 2026-12-03, after Amnesia Chess and Atomic Chess. It reuses the hidden-information display (ghosts, masked log, hand-over screen) from Amnesia.
+
+## AI assistance and Zach's role
+
+Built by Claude (Anthropic) coding agents working in Zach's Foundry workflow. Zach chose the variant and set the requirements: tests, a bot that plays the variant, a rules card, an offline app with a configurable base path, a browser play-test and the publication standard. The agent wrote the rules, memory model, tests, effects and docs. An AI browser tester played the live build.
+
+## Attribution
+
+- **Fog of war chess** (also called dark chess) is a traditional chess variant, inspired by kriegspiel and made popular on online chess servers. The rules here follow the common server rules. This app is an independent implementation.
+- Chess engine, bot, UI and art come from the Foundry chess starter. The renders are original three.js work. The bot's evaluation tables come from Tomasz Michniewski's "Simplified Evaluation Function" (Chess Programming Wiki).
+- Fonts: Inter and Unbounded (SIL Open Font License), bundled via Fontsource.
+- Icons: Lucide (ISC License).
+
+## License
+
+None. All rights reserved; source is public to read.
