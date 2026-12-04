@@ -900,3 +900,111 @@
 .material-strip.takes-black img {
   filter: drop-shadow(0 0 1.5px rgba(255, 236, 214, 0.85));
 }
+
+/* ---------- deeper pass: looking back, move list, captures ---------- */
+
+/* Moves in the list are buttons: click one to look back at the position after it. */
+button.move-part {
+  padding: 0 2px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.move-part:hover,
+button.move-part:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+button.move-part.reviewed {
+  color: #fff;
+  background: rgba(120, 170, 255, 0.35);
+  box-shadow: 0 0 0 1px rgba(150, 190, 255, 0.7);
+}
+
+/* The newest move lands with a short glow. */
+.move-san.latest {
+  animation: latest-move-in 520ms var(--ease-out, ease-out) both;
+}
+
+@keyframes latest-move-in {
+  0% { box-shadow: 0 0 0 0 rgba(255, 190, 60, 0.75); transform: scale(0.92); }
+  60% { box-shadow: 0 0 0 6px rgba(255, 190, 60, 0); transform: scale(1.04); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 190, 60, 0); transform: scale(1); }
+}
+
+/* A newly captured piece pops into its owner's strip. */
+.material-group img {
+  animation: captured-pop 360ms var(--ease-out, ease-out) both;
+}
+
+@keyframes captured-pop {
+  0% { opacity: 0; transform: scale(0.3) rotate(-25deg); }
+  70% { opacity: 1; transform: scale(1.18) rotate(4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* Looking back at an earlier position: the board dims a little and a bar says so. */
+.board-stage.reviewing .board {
+  filter: saturate(0.55) brightness(0.92);
+  transition: filter 200ms ease;
+}
+
+.review-bar {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid rgba(150, 190, 255, 0.5);
+  border-radius: 999px;
+  color: #e8efff;
+  background: rgba(14, 18, 34, 0.88);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  backdrop-filter: blur(8px);
+  animation: review-bar-in 220ms var(--ease-out, ease-out) both;
+}
+
+.review-bar .button {
+  padding: 6px 14px;
+  min-height: 0;
+}
+
+@keyframes review-bar-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (max-width: 560px) {
+  .review-bar {
+    bottom: 8px;
+    gap: 8px;
+    padding: 6px 6px 6px 12px;
+    font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .move-san.latest,
+  .material-group img,
+  .review-bar {
+    animation: none;
+  }
+}
+
+@media (hover: hover) {
+  .board-stage.reviewing:hover .review-bar:not(:hover) {
+    opacity: 0.3;
+    transition: opacity 160ms ease;
+  }
+}

@@ -5,6 +5,8 @@ const url = process.argv[2];
 const browser = await chromium.launch();
 const context = await browser.newContext();
 const page = await context.newPage();
+// Skip the rules that open on a first visit.
+await page.addInitScript(() => localStorage.setItem("fog-of-war-chess:rules-seen", "1"));
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(url);

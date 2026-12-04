@@ -7,6 +7,8 @@ import { chromium } from "playwright";
 const url = process.argv[2] ?? "http://127.0.0.1:4173/";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+// Skip the rules that open on a first visit.
+await page.addInitScript(() => localStorage.setItem("fog-of-war-chess:rules-seen", "1"));
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 page.on("console", (message) => message.type() === "error" && errors.push(message.text()));

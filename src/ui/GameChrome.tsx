@@ -77,37 +77,73 @@ export function TurnStatus({
 
 // The move log as numbered pairs: "1. e4 e5". A game that starts with Black to move (from a
 // FEN) gets "..." in White's place. Several steps in one turn share a cell.
-type MovePair = { turn: number; white: MoveLogEntry[]; black: MoveLogEntry[] };
+type Indexed = { entry: MoveLogEntry; index: number };
+type MovePair = { turn: number; white: Indexed[]; black: Indexed[] };
 
 function movePairs(moveLog: MoveLogEntry[]) {
   const pairs: MovePair[] = [];
-  for (const entry of moveLog) {
+  moveLog.forEach((entry, index) => {
     let pair = pairs[pairs.length - 1];
     if (!pair || pair.turn !== entry.turn) {
       pair = { turn: entry.turn, white: [], black: [] };
       pairs.push(pair);
     }
-    pair[entry.player].push(entry);
-  }
+    pair[entry.player].push({ entry, index });
+  });
   return pairs;
 }
 
-function MoveCell({ entries, side, latest }: { entries: MoveLogEntry[]; side: Player; latest: MoveLogEntry | undefined }) {
+function MoveCell({
+  entries,
+  side,
+  latest,
+  selected,
+  onSelect
+}: {
+  entries: Indexed[];
+  side: Player;
+  latest: number;
+  selected: number | null;
+  onSelect?: (index: number) => void;
+}) {
   if (entries.length === 0) return side === "white" ? <span className="move-san white">...</span> : null;
   return (
-    <span className={`move-san ${side} ${latest && entries.includes(latest) ? "latest" : ""}`}>
-      {entries.map((entry, index) => (
-        <span className="move-part" key={index} data-san={entry.notation}>
-          {entry.notation}
-        </span>
-      ))}
+    <span className={`move-san ${side} ${entries.some((item) => item.index === latest) ? "latest" : ""}`}>
+      {entries.map(({ entry, index }) =>
+        onSelect ? (
+          <button
+            type="button"
+            className={`move-part${selected === index ? " reviewed" : ""}`}
+            key={index}
+            data-san={entry.notation}
+            aria-label={`Look back at the position after ${entry.notation}`}
+            aria-pressed={selected === index}
+            onClick={() => onSelect(index)}
+          >
+            {entry.notation}
+          </button>
+        ) : (
+          <span className="move-part" key={index} data-san={entry.notation}>
+            {entry.notation}
+          </span>
+        )
+      )}
     </span>
   );
 }
 
-export function MoveList({ moveLog }: { moveLog: MoveLogEntry[] }) {
+// Click a move (or use the arrow keys) to look back at the position after it.
+export function MoveList({
+  moveLog,
+  selected = null,
+  onSelect
+}: {
+  moveLog: MoveLogEntry[];
+  selected?: number | null;
+  onSelect?: (index: number) => void;
+}) {
   const listRef = useRef<HTMLOListElement | null>(null);
-  const latest = moveLog[moveLog.length - 1];
+  const latest = moveLog.length - 1;
 
   useEffect(() => {
     const list = listRef.current;
@@ -130,8 +166,8 @@ export function MoveList({ moveLog }: { moveLog: MoveLogEntry[] }) {
           movePairs(moveLog).map((pair) => (
             <li key={pair.turn}>
               <span className="move-number">{pair.turn}.</span>
-              <MoveCell entries={pair.white} side="white" latest={latest} />
-              <MoveCell entries={pair.black} side="black" latest={latest} />
+              <MoveCell entries={pair.white} side="white" latest={latest} selected={selected} onSelect={onSelect} />
+              <MoveCell entries={pair.black} side="black" latest={latest} selected={selected} onSelect={onSelect} />
             </li>
           ))
         )}

@@ -30,6 +30,23 @@ type LocalGamePageProps = {
 
 const hidden = Boolean(engine.variant.hiddenInformation);
 
+// The rules open by themselves the first time someone plays this variant on this device.
+const RULES_SEEN_KEY = `${engine.variant.id}:rules-seen`;
+function rulesSeen() {
+  try {
+    return localStorage.getItem(RULES_SEEN_KEY) === "1";
+  } catch {
+    return true;
+  }
+}
+function markRulesSeen() {
+  try {
+    localStorage.setItem(RULES_SEEN_KEY, "1");
+  } catch {
+    // Storage blocked: the rules will just open again next time.
+  }
+}
+
 // Index of the state that starts the turn containing `index` (multi-step turns keep the same player).
 function turnStart(history: GameState[], index: number) {
   let start = index;
@@ -41,12 +58,14 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
   const [history, setHistory] = useState<GameState[]>(() => resume ?? [engine.createInitialState()]);
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
   const [pieceAnimation, setPieceAnimation] = useState<PieceAnimation | null>(null);
-  const [dialog, setDialog] = useState<GameDialog>(null);
+  const [dialog, setDialog] = useState<GameDialog>(() => (resume || rulesSeen() ? null : "rules"));
   // The promotion moves waiting for the player to pick a piece.
   const [promotion, setPromotion] = useState<Move[] | null>(null);
   // Pass-and-play with hidden information: the board stays covered until this player confirms.
   const [coverFor, setCoverFor] = useState<Player | null>(() => (hidden && !bot ? (resume?.at(-1) ?? null)?.currentPlayer ?? "white" : null));
   const [rejected, setRejected] = useState<string | null>(null);
+  // Looking back: the history index on show while reviewing an earlier position, else null.
+  const [review, setReview] = useState<number | null>(null);
 
   const state = history[history.length - 1];
   const playing = state.status.phase === "playing";
@@ -57,11 +76,16 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
   // pass-and-play, the side to move; otherwise everyone. A finished game shows everything.
   const viewer: Player | null = !playing ? null : humanPlayer ?? (hidden ? state.currentPlayer : null);
   const view = useMemo(() => engine.view(state, viewer), [state, viewer]);
+  // While looking back, the board shows an earlier position (as this viewer saw it then) and
+  // play pauses. The live view still drives the move list and the controls.
+  const reviewing = review !== null && review < history.length - 1 && coverFor === null;
+  const reviewView = useMemo(() => (reviewing ? engine.view(history[review!], viewer) : null), [reviewing, review, history, viewer]);
+  const shown = reviewView ?? view;
   const perspective: Player = humanPlayer ?? (hidden ? state.currentPlayer : "white");
   const topPlayer = opponentOf(perspective);
 
   const realMoves = useMemo(() => engine.legalMoves(state), [state]);
-  const humanTurn = playing && !isBotTurn && coverFor === null;
+  const humanTurn = playing && !isBotTurn && coverFor === null && !reviewing;
   // With hidden information the player picks from the moves they believe they have.
   const offeredMoves = humanTurn ? view.moves ?? realMoves : [];
   const actions = humanTurn ? engine.actions(state) : [];
@@ -73,6 +97,38 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
   useEffect(() => {
     if (selectedPieceId && !movesByPiece.has(selectedPieceId)) setSelectedPieceId(null);
   }, [movesByPiece, selectedPieceId]);
+
+  useEffect(() => {
+    if (review !== null && review >= history.length - 1) setReview(null);
+  }, [review, history.length]);
+
+  // Keys: left and right step through the game, Escape returns to the live position, ? opens the rules.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (dialog || promotion || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.key === "?") {
+        setDialog("rules");
+        return;
+      }
+      if (coverFor || history.length < 2) return;
+      const last = history.length - 1;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setReview((current) => Math.max(0, (current ?? last) - 1));
+        playSound("select");
+      } else if (event.key === "ArrowRight" && review !== null) {
+        event.preventDefault();
+        setReview((current) => (current === null || current + 1 >= last ? null : current + 1));
+        playSound("select");
+      } else if (event.key === "Escape" && review !== null) {
+        setReview(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialog, promotion, coverFor, history.length, review]);
 
   // Keep the game across reloads (and offline app restarts).
   useEffect(() => {
@@ -132,6 +188,25 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     }
   }
 
+  // A move in the list: show the position just after it.
+  function reviewEntry(entryIndex: number) {
+    if (coverFor) return;
+    // How many log entries this viewer saw at history index h. The log only grows, so a binary
+    // search finds the first position that shows the entry.
+    const shownLength = (h: number) => (hidden ? engine.view(history[h], viewer).moveLog.length : history[h].moveLog.length);
+    let lo = 0;
+    let hi = history.length - 1;
+    if (shownLength(hi) <= entryIndex) return;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (shownLength(mid) > entryIndex) hi = mid;
+      else lo = mid + 1;
+    }
+    setReview(lo >= history.length - 1 ? null : lo);
+    setSelectedPieceId(null);
+    playSound("select");
+  }
+
   function handleSquareClick(square: Square) {
     if (!humanTurn) return;
     const destinationMoves = movesTo(selectedMoves, square);
@@ -145,6 +220,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     }
     const piece = getPieceAt(view.board, square);
     if (piece && movesByPiece.has(piece.id)) {
+      if (piece.id !== selectedPieceId) playSound("select");
       setSelectedPieceId(piece.id === selectedPieceId ? null : piece.id);
       return;
     }
@@ -161,6 +237,8 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
       }
       return current.slice(0, target + 1);
     });
+    playSound("undo");
+    setReview(null);
     setSelectedPieceId(null);
     setPieceAnimation(null);
     setPromotion(null);
@@ -171,6 +249,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     clearSavedGame();
     const fresh = engine.createInitialState();
     setHistory([fresh]);
+    setReview(null);
     setSelectedPieceId(null);
     setPieceAnimation(null);
     setPromotion(null);
@@ -208,26 +287,36 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
             player={topPlayer}
             name={botName ?? playerName(topPlayer)}
             tag={bot ? `Bot · ${playerName(topPlayer)}` : "Player"}
-            view={view}
+            view={shown}
             active={playing && state.currentPlayer === topPlayer}
             isBot={Boolean(bot)}
           />
 
-          <div className="board-stage">
+          <div className={`board-stage${reviewing ? " reviewing" : ""}`}>
             <Board
-              view={view}
+              view={shown}
               perspective={perspective}
               label={`${engine.variant.name} board`}
               selectedPieceId={selectedPieceId}
               targets={selectedMoves}
               movablePieceIds={humanTurn ? movesByPiece : undefined}
-              animation={pieceAnimation}
+              animation={reviewing ? null : pieceAnimation}
               onAnimationEnd={(animationId) => setPieceAnimation((current) => (current?.id === animationId ? null : current))}
               onSquareClick={handleSquareClick}
-              pieceBadge={VARIANT_UI.pieceBadge ? (piece, square) => VARIANT_UI.pieceBadge!(view, piece, square) : undefined}
-              squareClassName={VARIANT_UI.squareClassName ? (square, piece) => VARIANT_UI.squareClassName!(view, square, piece) : undefined}
+              pieceBadge={VARIANT_UI.pieceBadge ? (piece, square) => VARIANT_UI.pieceBadge!(shown, piece, square) : undefined}
+              squareClassName={VARIANT_UI.squareClassName ? (square, piece) => VARIANT_UI.squareClassName!(shown, square, piece) : undefined}
               hidden={coverFor !== null}
             />
+            {reviewing ? (
+              <div className="review-bar" role="status">
+                <span>
+                  {shown.moveLog.length ? `Looking back: move ${shown.moveLog.length} of ${view.moveLog.length}` : "Looking back: start position"}
+                </span>
+                <button className="button primary" type="button" onClick={() => setReview(null)}>
+                  Back to the game
+                </button>
+              </div>
+            ) : null}
             {coverFor ? (
               <div className="handover" role="dialog" aria-label="Hand the device over">
                 <EyeOff aria-hidden="true" size={30} />
@@ -244,7 +333,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
             player={perspective}
             name={bot ? "You" : playerName(perspective)}
             tag={bot ? `You · ${playerName(perspective)}` : "Player"}
-            view={view}
+            view={shown}
             active={playing && state.currentPlayer === perspective}
           />
         </div>
@@ -288,7 +377,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
           {view.notice && coverFor === null ? <p className="view-notice">{view.notice}</p> : null}
           {variantPanel ? <div className="variant-panel">{variantPanel}</div> : null}
 
-          <MoveList moveLog={coverFor ? [] : view.moveLog} />
+          <MoveList moveLog={coverFor ? [] : view.moveLog} selected={reviewing ? shown.moveLog.length - 1 : null} onSelect={coverFor ? undefined : reviewEntry} />
 
           <footer className="game-actions">
             <button type="button" onClick={undoMove} disabled={!canUndo} title="Undo last move">
@@ -360,7 +449,14 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
         />
       ) : null}
 
-      {dialog === "rules" ? <RulesDialog onClose={() => setDialog(null)} /> : null}
+      {dialog === "rules" ? (
+        <RulesDialog
+          onClose={() => {
+            markRulesSeen();
+            setDialog(null);
+          }}
+        />
+      ) : null}
     </main>
   );
 }

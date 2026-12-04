@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { engine } from "./game";
 
-export type SoundName = "move" | "capture" | "check" | "promote" | "win" | "lose" | "draw" | "spotted";
+export type SoundName = "move" | "capture" | "check" | "promote" | "win" | "lose" | "draw" | "spotted" | "select" | "undo";
 
 const STORAGE_KEY = `${engine.variant.id}:muted`;
 let muted = readMuted();
@@ -114,6 +114,13 @@ export function playSound(name: SoundName) {
   if (name === "win") [392, 523, 659, 784].forEach((f, i) => note(ctx, now + i * 0.11, f, 0.5, 0.08));
   // Fog of War: an enemy piece comes into sight. A soft sonar ping.
   if (name === "spotted") [1318, 1760].forEach((f, i) => note(ctx, now + 0.12 + i * 0.09, f, 0.5, 0.03));
+  // Picking up a piece or stepping through the move list: a tiny, high tick.
+  if (name === "select") tock(ctx, now, 520, 0.07);
+  // Taking a move back: two soft falling tocks.
+  if (name === "undo") {
+    tock(ctx, now, 260, 0.12);
+    tock(ctx, now + 0.07, 200, 0.1);
+  }
   if (name === "lose") [392, 330, 262].forEach((f, i) => note(ctx, now + i * 0.16, f, 0.55, 0.07));
 }
 

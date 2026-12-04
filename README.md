@@ -35,6 +35,14 @@ It draws conclusions from its losses. When one of its pieces is taken on a squar
 
 v1.1 also gave the search a transposition table, killer moves and principal variation search. Fog games swing on what each side happens to see. In a 16-game match at 0.3 s a move, the v1.1 bot and the v1.0 bot won 8 each, so the gain is not measurable at that sample size. The changes fix specific blind spots rather than raising a score.
 
+## Move list, review and polish (v1.3)
+
+- **Review any move.** Click a move in the list, or use the ← and → keys, to see the board as it stood then. Escape or "Back to the game" returns to the live position. You can't move while looking back.
+- **Undo** takes back your last move, and against the bot it takes back the bot's reply too. It is off in Pass & Play, where it would show each player the other's hidden moves.
+- **Rules overlay.** The rules open by themselves on your first visit. After that, press ? or tap Rules.
+- **Captured pieces.** Each player bar shows the pieces captured so far, from what that player has seen.
+- **Sound and motion.** There are soft clicks for picking up a piece and for undo, and the newest move and freshly captured pieces animate in. All motion respects reduced-motion settings.
+
 ## Run it locally
 
 ```powershell

@@ -9,6 +9,8 @@ const errors = [];
 
 async function session(viewport, prefix, shots) {
   const page = await browser.newPage({ viewport, hasTouch: viewport.width < 600 });
+// Skip the rules that open on a first visit.
+await page.addInitScript(() => localStorage.setItem("fog-of-war-chess:rules-seen", "1"));
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(url);
