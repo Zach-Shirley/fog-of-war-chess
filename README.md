@@ -37,11 +37,12 @@ v1.1 also gave the search a transposition table, killer moves and principal vari
 
 ## Move list, review and polish (v1.3)
 
-- **Review any move.** Click a move in the list, or use the ← and → keys, to see the board as it stood then. Escape or "Back to the game" returns to the live position. You can't move while looking back.
-- **Undo** takes back your last move, and against the bot it takes back the bot's reply too. It is off in Pass & Play, where it would show each player the other's hidden moves.
+- **Review any move.** Click a move in the list, or use the ← and → keys (each step is one move by one side), to see the board as it stood then. Escape or "Back to the game" returns to the live position. You can't move while looking back.
+- **Undo stays off** in Fog of War (see above). Reviewing past moves is safe, because it only shows what you saw at the time.
 - **Rules overlay.** The rules open by themselves on your first visit. After that, press ? or tap Rules.
 - **Captured pieces.** Each player bar shows the pieces captured so far, from what that player has seen.
 - **Sound and motion.** There are soft clicks for picking up a piece and for undo, and the newest move and freshly captured pieces animate in. All motion respects reduced-motion settings.
+- **Final play-test (v1.3, 2026-12-04):** a Claude Haiku tester played the GitHub Pages build. Against Medium, it confirmed the rules overlay, captured strips and review. Looking back showed nothing beyond the fog of that moment, and no move was possible while reviewing. Its notes: the review counter now reads "step X of Y" so it doesn't clash with the move numbers, and undo staying off is intended.
 
 ## Run it locally
 

@@ -108,7 +108,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
       if (dialog || promotion || event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-      if (event.key === "?") {
+      if (event.key === "?" || (event.key === "/" && event.shiftKey)) {
         setDialog("rules");
         return;
       }
@@ -310,7 +310,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
             {reviewing ? (
               <div className="review-bar" role="status">
                 <span>
-                  {shown.moveLog.length ? `Looking back: move ${shown.moveLog.length} of ${view.moveLog.length}` : "Looking back: start position"}
+                  {shown.moveLog.length ? `Looking back: step ${shown.moveLog.length} of ${view.moveLog.length}` : "Looking back: start position"}
                 </span>
                 <button className="button primary" type="button" onClick={() => setReview(null)}>
                   Back to the game
