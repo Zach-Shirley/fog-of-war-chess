@@ -64,7 +64,7 @@ export function GameOverDialog({
           <div className={`result-side ${side} ${winner === side ? "winner" : ""} ${winner === null ? "drawn" : ""}`} key={side}>
             <img src={pieceSprite(side, engine.royal ?? "king")} alt="" draggable="false" />
             <strong>{score[side]}</strong>
-            <span>{playerName(side)}</span>
+            <span>{playerName(side)} material</span>
           </div>
         ))}
       </div>

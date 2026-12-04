@@ -2,7 +2,7 @@
 
 Chess in the dark. You only see the squares your pieces can reach, there is no check, and you win by capturing the king.
 
-**Live:** https://fog-of-war-chess.vercel.app
+**Live:** https://fog-of-war-chess-game.vercel.app
 
 **Status:** Playable v1.0 (2026-12-03). Full fog-of-war rules, a bot that plays only from what it has seen, pass-and-play with a hand-over screen, an offline-installable app, and a phone layout.
 
@@ -19,7 +19,7 @@ Chess in the dark. You only see the squares your pieces can reach, there is no c
 1. **You see what you can reach.** You see your own pieces and every square they could move to this turn. That includes any enemy piece you could capture, since a capture is a move. Everything else is drifting fog.
 2. **Capture the king.** There is no check and no checkmate. Kings may walk into danger. You win by capturing the enemy king, and you lose if yours is captured.
 3. **Castling and the rest.** Castling is allowed out of, through and into attack. Pawns, promotion and en passant work as usual. A side with no legal move at all is stalemated, which is a draw. Repetition and the fifty-move rule also draw.
-4. **Last seen.** Faded pieces marked **?** show where you last saw each enemy piece. They may have moved since. Your opponent's moves show as **?** in the move list, or **?xP** when they took one of your pieces. The whole game is revealed at the end.
+4. **Last seen.** Faded pieces marked **?** show where you last saw each enemy piece. They may have moved since. At the start every enemy piece is a ghost on its home square, because everyone knows the opening position. Your opponent's moves show as **?** in the move list, or **?xP** when they took one of your pieces. The whole game is revealed at the end.
 
 The side panel counts the enemy pieces in sight and the ones lost in the fog. A soft ping plays when a new enemy piece comes into view.
 
@@ -64,7 +64,11 @@ The game was copied from the Foundry [chess starter](https://github.com/Zach-Shi
 - **Browser:**
   - The starter's `npm run e2e` played a full UI game against the Hard bot.
   - `node scripts/screenshots.mjs` played games at desktop and phone width with no console errors.
-  - A Claude Haiku browser tester played the live site. Results are in the session report.
+  - A Claude Haiku browser tester played the live site and found no bugs:
+    - It beat the Easy bot by capturing its king on move 6.
+    - It checked the fog six times: every visible enemy piece was a capture it could make, and none appeared on a fogged square.
+    - The move list hid Black's moves until the end, undo was disabled, phone width played by tap, and the console showed no errors.
+    - From its notes, the rules card now explains the starting-square ghosts and castling, and the end screen labels the material score.
 - **Not tested:** real phones and tablets, installing the app on iOS.
 
 ## Known limitations

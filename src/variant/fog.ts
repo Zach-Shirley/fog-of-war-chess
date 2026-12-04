@@ -114,11 +114,11 @@ export const fogOfWarChess = defineVariant<FogExtra>({
     },
     {
       title: "Castling and the rest",
-      text: "Castling is allowed out of, through and into attack. Pawns, promotion and en passant work as usual. No legal move at all is stalemate, a draw; repetition and the fifty-move rule also draw."
+      text: "You may castle even when your king is attacked, or would pass through or land on an attacked square: with no check, only the usual castling conditions apply. Pawns, promotion and en passant work as usual. No legal move at all is stalemate, a draw; repetition and the fifty-move rule also draw."
     },
     {
       title: "Last seen",
-      text: "Faded pieces marked ? show where you last saw an enemy piece. They may have moved since. The move list hides your opponent's moves until the game ends."
+      text: "Faded pieces marked ? show where you last saw an enemy piece. They may have moved since. At the start every enemy piece is a ghost on its home square, because you know where the game begins. The move list hides your opponent's moves until the game ends."
     }
   ],
   credit:
