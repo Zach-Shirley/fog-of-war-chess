@@ -61,7 +61,7 @@ export function HomePage({ onStartLocal, onStartBot, onContinue }: HomePageProps
             <span className="menu-icon"><Bot aria-hidden="true" size={22} /></span>
             <span className="menu-copy">
               <strong>Play a Bot</strong>
-              <small>Easy, medium or hard</small>
+              <small>Easy to expert</small>
             </span>
             <ChevronRight className="menu-arrow" aria-hidden="true" size={20} />
           </button>

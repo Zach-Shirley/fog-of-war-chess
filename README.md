@@ -23,7 +23,7 @@ Chess in the dark. You only see the squares your pieces can reach, there is no c
 
 The side panel counts the enemy pieces in sight and the ones lost in the fog. A soft ping plays when a new enemy piece comes into view.
 
-Modes: **Play a Bot** (Easy, Medium, Hard, as either colour) or **Pass & Play** on one device. Pass & Play covers the board between turns. Undo is off in both modes, because it would let you scout through the fog and take the move back.
+Modes: **Play a Bot** (Easy, Medium, Hard, Expert, as either colour) or **Pass & Play** on one device. Pass & Play covers the board between turns. Undo is off in both modes, because it would let you scout through the fog and take the move back.
 
 ## The bot
 
@@ -43,6 +43,11 @@ v1.1 also gave the search a transposition table, killer moves and principal vari
 - **Captured pieces.** Each player bar shows the pieces captured so far, from what that player has seen.
 - **Sound and motion.** There are soft clicks for picking up a piece and for undo, and the newest move and freshly captured pieces animate in. All motion respects reduced-motion settings.
 - **Final play-test (v1.3, 2026-12-04):** a Claude Haiku tester played the GitHub Pages build. Against Medium, it confirmed the rules overlay, captured strips and review. Looking back showed nothing beyond the fog of that moment, and no move was possible while reviewing. Its notes: the review counter now reads "step X of Y" so it doesn't clash with the move numbers, and undo staying off is intended.
+
+## Hints and Expert (v1.4)
+
+- **Hint** (button or H) asks the Hard bot for a move and marks it with a teal ring on the piece and a pulsing target. The status line names the move, and the button counts how many hints you've used. It works only from what you can see: the bot plans inside the same fog you do.
+- **Expert** is a fourth bot level. It thinks about three seconds a move and searches deeper than Hard. The difficulty picker is now a 2×2 grid.
 
 ## Run it locally
 

@@ -1008,3 +1008,48 @@ button.move-part.reviewed {
     transition: opacity 160ms ease;
   }
 }
+
+/* Hints: a teal ring on the piece to move and a pulsing target. */
+.game-actions {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.square.hint-from {
+  box-shadow: inset 0 0 0 4px rgba(70, 230, 200, 0.9);
+}
+
+.square.hint-to::after {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  z-index: 1;
+  border: 4px solid rgba(70, 230, 200, 0.95);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: hint-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes hint-pulse {
+  0%, 100% { transform: scale(0.86); opacity: 0.65; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+.game-actions .thinking {
+  animation: hint-think 0.9s ease-in-out infinite;
+}
+
+@keyframes hint-think {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.option-cards[aria-label="Bot difficulty"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .square.hint-to::after,
+  .game-actions .thinking {
+    animation: none;
+  }
+}

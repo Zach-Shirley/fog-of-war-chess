@@ -154,3 +154,14 @@ describe("bot", () => {
     }
   });
 });
+
+describe("expert level", () => {
+  it("is listed and returns a legal move from the start", async () => {
+    const { BOT_LEVELS } = await import("../src/bot");
+    expect(Object.keys(BOT_LEVELS)).toEqual(["easy", "medium", "hard", "expert"]);
+    const start = engine.createInitialState();
+    const id = chooseBotMove(engine, start, "expert", { random: () => 0.5, timeLimitMs: 150 });
+    const legal = [...engine.legalMoves(start), ...engine.actions(start)].map((entry) => entry.id);
+    expect(legal).toContain(id);
+  });
+});

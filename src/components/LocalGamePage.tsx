@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, EyeOff, Flag, Home, RotateCcw, Undo2 } from "lucide-react";
-import { engine, opponentOf, playerName, getPieceAt, type GameState, type Move, type Player, type Square } from "../game";
+import { BookOpen, EyeOff, Flag, Home, Lightbulb, RotateCcw, Undo2 } from "lucide-react";
+import { engine, opponentOf, playerName, getPieceAt, sameSquare, squareName, type GameState, type Move, type Player, type Square } from "../game";
 import { BOT_LEVELS, type BotLevel } from "../bot";
 import { requestBotMove } from "../botClient";
 import { clearSavedGame, saveGame } from "../savedGame";
@@ -66,6 +66,11 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
   const [rejected, setRejected] = useState<string | null>(null);
   // Looking back: the history index on show while reviewing an earlier position, else null.
   const [review, setReview] = useState<number | null>(null);
+  // A hint: the move the Hard bot would play here, worked out from only what this player can
+  // see. `at` is the history length it was asked at, so it lapses once anything is played.
+  const [hint, setHint] = useState<{ at: number; move: Move } | null>(null);
+  const [hintBusy, setHintBusy] = useState(false);
+  const [hintsUsed, setHintsUsed] = useState(0);
 
   const state = history[history.length - 1];
   const playing = state.status.phase === "playing";
@@ -93,6 +98,10 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
   const selectedMoves = selectedPieceId ? movesByPiece.get(selectedPieceId) ?? [] : [];
   const phase = state.status.phase;
   const winner = state.status.phase === "won" ? state.status.winner : null;
+  const liveHint = hint && hint.at === history.length && humanTurn ? hint.move : null;
+  const hintText = liveHint
+    ? `Hint: ${liveHint.tag === "decoy" ? "a convincing decoy is " : ""}${liveHint.pieceKind} ${squareName(liveHint.from)} to ${squareName(liveHint.to)}.`
+    : null;
 
   useEffect(() => {
     if (selectedPieceId && !movesByPiece.has(selectedPieceId)) setSelectedPieceId(null);
@@ -112,6 +121,10 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
         setDialog("rules");
         return;
       }
+      if ((event.key === "h" || event.key === "H") && !event.shiftKey) {
+        askHint();
+        return;
+      }
       if (coverFor || history.length < 2) return;
       const last = history.length - 1;
       if (event.key === "ArrowLeft") {
@@ -128,7 +141,8 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialog, promotion, coverFor, history.length, review]);
+    // askHint reads the live state, which changes with history.
+  }, [dialog, promotion, coverFor, history, review, humanTurn, hintBusy]);
 
   // Keep the game across reloads (and offline app restarts).
   useEffect(() => {
@@ -188,6 +202,22 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     }
   }
 
+  function askHint() {
+    if (!humanTurn || hintBusy) return;
+    const at = history.length;
+    const offered = offeredMoves;
+    setHintBusy(true);
+    requestBotMove(state, "hard").then((id) => {
+      setHintBusy(false);
+      const move = offered.find((candidate) => candidate.id === id);
+      if (!move) return;
+      setHint({ at, move });
+      setHintsUsed((count) => count + 1);
+      setSelectedPieceId(move.pieceId);
+      playSound("select");
+    });
+  }
+
   // A move in the list: show the position just after it.
   function reviewEntry(entryIndex: number) {
     if (coverFor) return;
@@ -239,6 +269,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     });
     playSound("undo");
     setReview(null);
+    setHint(null);
     setSelectedPieceId(null);
     setPieceAnimation(null);
     setPromotion(null);
@@ -249,7 +280,9 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     clearSavedGame();
     const fresh = engine.createInitialState();
     setHistory([fresh]);
+    setHintsUsed(0);
     setReview(null);
+    setHint(null);
     setSelectedPieceId(null);
     setPieceAnimation(null);
     setPromotion(null);
@@ -270,7 +303,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     ? "The bot is thinking..."
     : coverFor
       ? `Hand the device to ${playerName(coverFor)}.`
-      : rejected ?? (state.status.message === turnTitle ? (humanPlayer ? "Your move. Select a piece." : "Select a piece to make a move.") : state.status.message);
+      : rejected ?? hintText ?? (state.status.message === turnTitle ? (humanPlayer ? "Your move. Select a piece." : "Select a piece to make a move.") : state.status.message);
   // Undo is off in hidden-information pass-and-play: it would show the other player's moves.
   // Undo is off with hidden information: in pass-and-play it would show the other player's view,
   // and against the bot it would let you scout through the fog and take the move back.
@@ -304,7 +337,15 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
               onAnimationEnd={(animationId) => setPieceAnimation((current) => (current?.id === animationId ? null : current))}
               onSquareClick={handleSquareClick}
               pieceBadge={VARIANT_UI.pieceBadge ? (piece, square) => VARIANT_UI.pieceBadge!(shown, piece, square) : undefined}
-              squareClassName={VARIANT_UI.squareClassName ? (square, piece) => VARIANT_UI.squareClassName!(shown, square, piece) : undefined}
+              squareClassName={(square, piece) =>
+                [
+                  VARIANT_UI.squareClassName?.(shown, square, piece) ?? "",
+                  liveHint && sameSquare(liveHint.from, square) ? "hint-from" : "",
+                  liveHint && sameSquare(liveHint.to, square) ? "hint-to" : ""
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+              }
               hidden={coverFor !== null}
             />
             {reviewing ? (
@@ -380,6 +421,10 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
           <MoveList moveLog={coverFor ? [] : view.moveLog} selected={reviewing ? shown.moveLog.length - 1 : null} onSelect={coverFor ? undefined : reviewEntry} />
 
           <footer className="game-actions">
+            <button type="button" onClick={askHint} disabled={!humanTurn || hintBusy} title="Show a good move (H)" aria-busy={hintBusy}>
+              <Lightbulb aria-hidden="true" size={19} className={hintBusy ? "thinking" : undefined} />
+              <span>{hintsUsed ? `Hint · ${hintsUsed}` : "Hint"}</span>
+            </button>
             <button type="button" onClick={undoMove} disabled={!canUndo} title="Undo last move">
               <Undo2 aria-hidden="true" size={19} />
               <span>Undo</span>
