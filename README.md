@@ -48,6 +48,7 @@ v1.1 also gave the search a transposition table, killer moves and principal vari
 
 - **Hint** (button or H) asks the Hard bot for a move and marks it with a teal ring on the piece and a pulsing target. The status line names the move, and the button counts how many hints you've used. It works only from what you can see: the bot plans inside the same fog you do.
 - **Expert** is a fourth bot level. It thinks about three seconds a move and searches deeper than Hard. The difficulty picker is now a 2×2 grid.
+- **Live play-test (v1.4, 2026-12-04):** Claude Haiku testers played the GitHub Pages build against Expert. Hints appeared within about four seconds, every hinted move was accepted, the H key and the disabled state during the bot's turn and review both worked, Expert replied in under three seconds, and the console stayed clean. They found no bugs.
 
 ## Run it locally
 
