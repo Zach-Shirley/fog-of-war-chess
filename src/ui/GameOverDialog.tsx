@@ -31,7 +31,9 @@ export function GameOverDialog({
   state,
   you,
   actions,
-  note
+  note,
+  hintsUsed = 0,
+  onReview
 }: {
   state: GameState;
   // The local player's side, or null in pass-and-play where both sides share the screen.
@@ -39,6 +41,9 @@ export function GameOverDialog({
   // The first action is the primary button.
   actions: GameOverAction[];
   note?: ReactNode;
+  hintsUsed?: number;
+  // Closes the dialog and steps back to the start of the game.
+  onReview?: () => void;
 }) {
   const [dismissed, setDismissed] = useState(false);
   const isOver = state.status.phase !== "playing";
@@ -56,6 +61,16 @@ export function GameOverDialog({
   // The game is over, so everything is revealed.
   const full = engine.view(state, null);
   const { score } = getMaterial(full.board, full.moveLog);
+  const moves = Math.ceil(full.moveLog.length / 2);
+  const countPieces = (board: GameState["board"]) => {
+    const counts: Record<Player, number> = { white: 0, black: 0 };
+    for (const row of board) for (const piece of row) if (piece) counts[piece.player] += 1;
+    return counts;
+  };
+  const start = countPieces(engine.createInitialState().board);
+  const end = countPieces(full.board);
+  const lostCount = (side: Player) => Math.max(0, start[side] - end[side]);
+  const plural = (n: number) => `${n} piece${n === 1 ? "" : "s"}`;
 
   return (
     <Modal title={resultTitle(state, you)} description={state.status.message} onClose={() => setDismissed(true)} tone={tone}>
@@ -67,6 +82,12 @@ export function GameOverDialog({
             <span>{playerName(side)} material</span>
           </div>
         ))}
+      </div>
+      <div className="result-stats">
+        <span>{moves} {moves === 1 ? "move" : "moves"} played</span>
+        <span>{hintsUsed} {hintsUsed === 1 ? "hint" : "hints"} used</span>
+        <span>White lost {plural(lostCount("white"))}</span>
+        <span>Black lost {plural(lostCount("black"))}</span>
       </div>
       {note ? <p className="game-over-note">{note}</p> : null}
       <div className="game-over-actions">
@@ -82,6 +103,18 @@ export function GameOverDialog({
             {action.label}
           </button>
         ))}
+        {onReview ? (
+          <button
+            className="button ghost"
+            type="button"
+            onClick={() => {
+              setDismissed(true);
+              onReview();
+            }}
+          >
+            Review the game
+          </button>
+        ) : null}
         <button className="button ghost" type="button" onClick={() => setDismissed(true)}>
           View board
         </button>
