@@ -64,7 +64,8 @@ export function GameOverDialog({
   // The game is over, so everything is revealed.
   const full = engine.view(state, null);
   const { score } = getMaterial(full.board, full.moveLog);
-  const moves = Math.ceil(full.moveLog.length / 2);
+  // By turn number: counting log entries would be wrong where a turn has more than one step.
+  const moves = full.moveLog.at(-1)?.turn ?? 0;
   const countPieces = (board: GameState["board"]) => {
     const counts: Record<Player, number> = { white: 0, black: 0 };
     for (const row of board) for (const piece of row) if (piece) counts[piece.player] += 1;

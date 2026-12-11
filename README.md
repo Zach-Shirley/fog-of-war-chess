@@ -50,6 +50,11 @@ v1.1 also gave the search a transposition table, killer moves and principal vari
 - **Expert** is a fourth bot level. It thinks about three seconds a move and searches deeper than Hard. The difficulty picker is now a 2×2 grid.
 - **Live play-test (v1.4, 2026-12-04):** a Claude Haiku tester played a short game against Expert on the live site. Hints, the disabled Hint button during the bot's turn and the four-level picker worked, three hints checked did not touch a fogged square, and there were no console errors. The game ended at move 6, and the H key and move review were not tried.
 
+## v1.6
+
+- On phones, a long row of captured pieces no longer stretches the page past the screen (it pushed the result buttons out of reach).
+- Long games keep saving: the saved game is several times smaller, so it no longer outgrows the browser's storage.
+
 ## Quality pass (v1.5)
 
 - **After the game:** the result shows moves played, hints used and pieces lost, and **Review game** steps through it from the start. The review controls have ‹ › buttons for phones and no longer cover the board.

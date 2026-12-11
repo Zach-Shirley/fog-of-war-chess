@@ -27,9 +27,11 @@ export function MaterialStrip({ view, player }: { view: PlayerView; player: Play
         if (group.length === 0) return null;
         return (
           <span className={`material-group ${kind}`} key={kind} aria-hidden="true">
-            {group.map((_, index) => (
+            {/* A long row of one kind would run off a phone screen: show one with a count. */}
+            {(group.length > 8 ? group.slice(0, 1) : group).map((_, index) => (
               <img key={index} src={pieceSprite(enemy, kind)} alt="" draggable="false" />
             ))}
+            {group.length > 8 ? <span className="material-count">×{group.length}</span> : null}
           </span>
         );
       })}

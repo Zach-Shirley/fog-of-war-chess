@@ -1202,3 +1202,32 @@ button.move-part.reviewed {
     font-size: 0.72rem;
   }
 }
+
+/* Captured pieces never stretch the page: on phones they shrink and wrap onto a second line,
+   and the turn label leaves just its dot. */
+.material-count {
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+@media (max-width: 560px) {
+  .material-strip {
+    flex-wrap: wrap;
+    row-gap: 1px;
+  }
+
+  .material-group img {
+    width: 20px;
+    height: 20px;
+    margin-top: 0;
+  }
+
+  .material-group img + img {
+    margin-left: -12px;
+  }
+
+  .player-bar .player-turn-state {
+    font-size: 0;
+  }
+}
