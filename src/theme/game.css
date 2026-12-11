@@ -1002,13 +1002,6 @@ button.move-part.reviewed {
   }
 }
 
-@media (hover: hover) {
-  .board-stage.reviewing:hover .review-bar:not(:hover) {
-    opacity: 0.3;
-    transition: opacity 160ms ease;
-  }
-}
-
 /* Hints: a teal ring on the piece to move and a pulsing target. */
 .game-actions {
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1051,5 +1044,161 @@ button.move-part.reviewed {
   .square.hint-to::after,
   .game-actions .thinking {
     animation: none;
+  }
+}
+
+.result-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 12px;
+  gap: 6px 14px;
+  color: var(--muted, #a8b0bd);
+  font-size: 0.85rem;
+}
+
+.result-stats span {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+}
+
+/* ---------- small and sideways screens ---------- */
+
+/* Tall dialogs scroll inside themselves instead of running off a short screen. */
+@media (min-width: 561px) {
+  .modal-dialog {
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* "Got it" stays in reach however long the rules are. */
+.rules-close {
+  position: sticky;
+  z-index: 2;
+  bottom: -26px;
+  margin: 14px -26px -26px;
+  padding: 14px 26px 26px;
+  background: linear-gradient(180deg, transparent, var(--ink-2) 30%);
+}
+
+@media (max-width: 560px) {
+  .rules-close {
+    bottom: calc(-20px - var(--safe-bottom));
+    margin: 14px -18px calc(-20px - var(--safe-bottom));
+    padding: 14px 18px calc(20px + var(--safe-bottom));
+  }
+}
+
+/* A phone held sideways: the board fits the height and the panel sits beside it. */
+@media (max-width: 980px) and (orientation: landscape) and (max-height: 560px) {
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-dialog {
+    max-height: calc(100dvh - 20px);
+  }
+
+  .game-workspace {
+    --board-size: calc(100svh - 120px - var(--safe-top) - var(--safe-bottom));
+    width: 100%;
+    max-width: 100%;
+    gap: 10px;
+    grid-template-columns: var(--board-size) minmax(0, 1fr);
+  }
+
+  .board-column {
+    gap: 4px;
+  }
+
+  .player-bar {
+    min-height: 38px;
+    padding-block: 2px;
+  }
+
+  .player-avatar,
+  .player-avatar img {
+    width: 30px;
+    height: 30px;
+  }
+
+  .game-panel {
+    max-height: calc(100svh - 24px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+  }
+
+  .game-panel-header {
+    padding: 6px 10px;
+  }
+
+  .game-actions button {
+    min-height: 46px;
+    padding: 4px;
+  }
+
+  .game-over-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Two buttons a row, so the result fits a phone without scrolling. */
+@media (max-width: 560px) {
+  .game-over-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The review controls sit over the near player's bar, so the whole board stays in view. */
+.board-stage.reviewing {
+  z-index: 6;
+}
+
+.review-bar {
+  top: calc(100% + 10px);
+  bottom: auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: var(--r-lg);
+  background: rgb(14, 18, 34);
+}
+
+.review-bar .icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 980px) {
+  .review-bar {
+    top: calc(100% + 8px);
+    min-height: 50px;
+    padding: 4px 6px;
+  }
+}
+
+@media (max-width: 980px) and (orientation: landscape) and (max-height: 560px) {
+  .review-bar {
+    top: calc(100% + 4px);
+    min-height: 44px;
+    padding: 2px;
+    gap: 2px;
+    font-size: 0.72rem;
+  }
+
+  .review-bar .icon-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .review-bar .button {
+    padding: 4px 8px;
+    font-size: 0.72rem;
   }
 }

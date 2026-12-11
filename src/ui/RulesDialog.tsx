@@ -81,7 +81,7 @@ export function RulesDialog({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      <div className="modal-actions single-action">
+      <div className="modal-actions single-action rules-close">
         <button className="button primary" type="button" onClick={onClose}>
           Got it
         </button>

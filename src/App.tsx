@@ -19,7 +19,7 @@ function getRoute(): AppRoute {
   return path === "/local" || path === "/bot" ? path : "/";
 }
 
-type Session = { id: number; bot?: BotOpponent; resume?: GameState[] };
+type Session = { id: number; bot?: BotOpponent; resume?: GameState[]; hintsUsed?: number };
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(getRoute);
@@ -27,12 +27,20 @@ export function App() {
     // A reload in the middle of a game continues it.
     const saved = loadSavedGame();
     const wantsBot = getRoute() === "/bot";
-    if (saved && getRoute() !== "/" && Boolean(saved.bot) === wantsBot) return { id: 0, bot: saved.bot ?? undefined, resume: saved.history };
+    if (saved && getRoute() !== "/" && Boolean(saved.bot) === wantsBot) return { id: 0, bot: saved.bot ?? undefined, resume: saved.history, hintsUsed: saved.hintsUsed };
     return { id: 0 };
   });
 
   useEffect(() => {
-    const handlePopState = () => setRoute(getRoute());
+    const handlePopState = () => {
+      const next = getRoute();
+      // Back/Forward into a game picks up the saved game instead of starting over.
+      const saved = loadSavedGame();
+      if (saved && next !== "/" && Boolean(saved.bot) === (next === "/bot")) {
+        setSession((current) => ({ id: current.id + 1, bot: saved.bot ?? undefined, resume: saved.history, hintsUsed: saved.hintsUsed }));
+      }
+      setRoute(next);
+    };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
@@ -65,16 +73,16 @@ export function App() {
   function continueGame() {
     const saved = loadSavedGame();
     if (!saved) return;
-    setSession((current) => ({ id: current.id + 1, bot: saved.bot ?? undefined, resume: saved.history }));
+    setSession((current) => ({ id: current.id + 1, bot: saved.bot ?? undefined, resume: saved.history, hintsUsed: saved.hintsUsed }));
     navigate(saved.bot ? "/bot" : "/local");
   }
 
   if (route === "/local") {
-    return <LocalGamePage key={`local-${session.id}`} resume={session.bot ? undefined : session.resume} onExit={() => navigate("/")} />;
+    return <LocalGamePage key={`local-${session.id}`} resume={session.bot ? undefined : session.resume} hintsUsed={session.resume ? session.hintsUsed : 0} onExit={() => navigate("/")} />;
   }
 
   if (route === "/bot" && session.bot) {
-    return <LocalGamePage key={`bot-${session.id}`} bot={session.bot} resume={session.resume} onExit={() => navigate("/")} />;
+    return <LocalGamePage key={`bot-${session.id}`} bot={session.bot} resume={session.resume} hintsUsed={session.resume ? session.hintsUsed : 0} onExit={() => navigate("/")} />;
   }
 
   return <HomePage onStartLocal={startLocalGame} onStartBot={startBotGame} onContinue={loadSavedGame() ? continueGame : undefined} />;

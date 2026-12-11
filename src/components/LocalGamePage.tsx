@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { BookOpen, EyeOff, Flag, Home, Lightbulb, RotateCcw, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, ChevronLeft, ChevronRight, EyeOff, Flag, Home, Lightbulb, RotateCcw, Undo2 } from "lucide-react";
 import { engine, opponentOf, playerName, getPieceAt, sameSquare, squareName, type GameState, type Move, type Player, type Square } from "../game";
 import { BOT_LEVELS, type BotLevel } from "../bot";
 import { requestBotMove } from "../botClient";
@@ -26,6 +26,8 @@ type LocalGamePageProps = {
   bot?: BotOpponent;
   // A saved game to continue.
   resume?: GameState[];
+  // Hints already used in the resumed game.
+  hintsUsed?: number;
 };
 
 const hidden = Boolean(engine.variant.hiddenInformation);
@@ -54,7 +56,7 @@ function turnStart(history: GameState[], index: number) {
   return start;
 }
 
-export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
+export function LocalGamePage({ onExit, bot, resume, hintsUsed: startHints = 0 }: LocalGamePageProps) {
   const [history, setHistory] = useState<GameState[]>(() => resume ?? [engine.createInitialState()]);
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
   const [pieceAnimation, setPieceAnimation] = useState<PieceAnimation | null>(null);
@@ -67,12 +69,14 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
   // Looking back: the history index on show while reviewing an earlier position, else null.
   const [review, setReview] = useState<number | null>(null);
   // A hint: the move the Hard bot would play here, worked out from only what this player can
-  // see. `at` is the history length it was asked at, so it lapses once anything is played.
-  const [hint, setHint] = useState<{ at: number; move: Move } | null>(null);
+  // see. It belongs to the exact position it was asked in, so it lapses once anything changes.
+  const [hint, setHint] = useState<{ at: GameState; move: Move | null } | null>(null);
   const [hintBusy, setHintBusy] = useState(false);
-  const [hintsUsed, setHintsUsed] = useState(0);
+  const [hintsUsed, setHintsUsed] = useState(startHints);
 
   const state = history[history.length - 1];
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const playing = state.status.phase === "playing";
   const botPlayer = bot?.player ?? null;
   const humanPlayer = botPlayer ? opponentOf(botPlayer) : null;
@@ -98,10 +102,12 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
   const selectedMoves = selectedPieceId ? movesByPiece.get(selectedPieceId) ?? [] : [];
   const phase = state.status.phase;
   const winner = state.status.phase === "won" ? state.status.winner : null;
-  const liveHint = hint && hint.at === history.length && humanTurn ? hint.move : null;
+  const liveHint = hint && hint.at === state && humanTurn ? hint.move : null;
   const hintText = liveHint
     ? `Hint: ${liveHint.tag === "decoy" ? "a convincing decoy is " : ""}${liveHint.pieceKind} ${squareName(liveHint.from)} to ${squareName(liveHint.to)}.`
-    : null;
+    : hint && hint.at === state && humanTurn
+      ? "No hint for this position."
+      : null;
 
   useEffect(() => {
     if (selectedPieceId && !movesByPiece.has(selectedPieceId)) setSelectedPieceId(null);
@@ -144,11 +150,15 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     // askHint reads the live state, which changes with history.
   }, [dialog, promotion, coverFor, history, review, humanTurn, hintBusy]);
 
-  // Keep the game across reloads (and offline app restarts).
+  // Keep the game across reloads (and offline app restarts). A page where nothing has been
+  // played yet leaves an older saved game alone.
+  const savedOnce = useRef(false);
   useEffect(() => {
-    if (playing && history.length > 1) saveGame({ history, bot: bot ?? null });
-    else clearSavedGame();
-  }, [history, playing, bot]);
+    if (playing && history.length > 1) {
+      saveGame({ history, bot: bot ?? null, hintsUsed });
+      savedOnce.current = true;
+    } else if (!playing || savedOnce.current) clearSavedGame();
+  }, [history, playing, bot, hintsUsed]);
 
   useEffect(() => {
     if (!bot || !isBotTurn) return;
@@ -204,18 +214,28 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
 
   function askHint() {
     if (!humanTurn || hintBusy) return;
-    const at = history.length;
+    const at = state;
     const offered = offeredMoves;
     setHintBusy(true);
     requestBotMove(state, "hard").then((id) => {
       setHintBusy(false);
       const move = offered.find((candidate) => candidate.id === id);
+      // The game moved on while the bot was thinking: drop the hint, uncounted.
+      if (stateRef.current !== at) return;
+      setHint({ at, move: move ?? null });
       if (!move) return;
-      setHint({ at, move });
       setHintsUsed((count) => count + 1);
       setSelectedPieceId(move.pieceId);
       playSound("select");
     });
+  }
+
+  // One position back or forward; stepping past the last one returns to the game.
+  function stepReview(by: -1 | 1) {
+    const last = history.length - 1;
+    const next = (review ?? last) + by;
+    setReview(next >= last ? null : Math.max(0, next));
+    playSound("select");
   }
 
   // A move in the list: show the position just after it.
@@ -349,12 +369,18 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
               hidden={coverFor !== null}
             />
             {reviewing ? (
-              <div className="review-bar" role="status">
-                <span>
-                  {shown.moveLog.length ? `Looking back: step ${shown.moveLog.length} of ${view.moveLog.length}` : "Looking back: start position"}
+              <div className="review-bar" role="group" aria-label="Looking back at earlier moves">
+                <button className="icon-button" type="button" aria-label="Previous position" disabled={review === 0} onClick={() => stepReview(-1)}>
+                  <ChevronLeft aria-hidden="true" size={20} />
+                </button>
+                <span role="status">
+                  {shown.moveLog.length ? `Step ${shown.moveLog.length} of ${view.moveLog.length}` : "Start position"}
                 </span>
+                <button className="icon-button" type="button" aria-label="Next position" onClick={() => stepReview(1)}>
+                  <ChevronRight aria-hidden="true" size={20} />
+                </button>
                 <button className="button primary" type="button" onClick={() => setReview(null)}>
-                  Back to the game
+                  {playing ? "Back to game" : "Final position"}
                 </button>
               </div>
             ) : null}
@@ -483,16 +509,17 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
         </Modal>
       ) : null}
 
-      {dialog === null && !promotion ? (
         <GameOverDialog
+          suppressed={dialog !== null || promotion !== null}
           state={state}
           you={humanPlayer}
+          hintsUsed={hintsUsed}
+          onReview={() => setReview(0)}
           actions={[
             { label: "Play again", onClick: resetBoard },
             { label: "Main menu", onClick: onExit }
           ]}
         />
-      ) : null}
 
       {dialog === "rules" ? (
         <RulesDialog

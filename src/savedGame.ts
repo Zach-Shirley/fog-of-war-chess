@@ -2,7 +2,7 @@
 import type { BotOpponent } from "./components/LocalGamePage";
 import { engine, type GameState } from "./game";
 
-export type SavedGame = { history: GameState[]; bot: BotOpponent | null };
+export type SavedGame = { history: GameState[]; bot: BotOpponent | null; hintsUsed?: number };
 
 const KEY = `${engine.variant.id}:saved-game:v1`;
 // Keep the last part of the history only: enough for undo, small enough for storage.

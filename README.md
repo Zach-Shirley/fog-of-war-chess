@@ -48,7 +48,14 @@ v1.1 also gave the search a transposition table, killer moves and principal vari
 
 - **Hint** (button or H) asks the Hard bot for a move and marks it with a teal ring on the piece and a pulsing target. The status line names the move, and the button counts how many hints you've used. It works only from what you can see: the bot plans inside the same fog you do.
 - **Expert** is a fourth bot level. It thinks about three seconds a move and searches deeper than Hard. The difficulty picker is now a 2×2 grid.
-- **Live play-test (v1.4, 2026-12-04):** Claude Haiku testers played the GitHub Pages build against Expert. Hints appeared within about four seconds, every hinted move was accepted, the H key and the disabled state during the bot's turn and review both worked, Expert replied in under three seconds, and the console stayed clean. They found no bugs.
+- **Live play-test (v1.4, 2026-12-04):** a Claude Haiku tester played a short game against Expert on the live site. Hints, the disabled Hint button during the bot's turn and the four-level picker worked, three hints checked did not touch a fogged square, and there were no console errors. The game ended at move 6, and the H key and move review were not tried.
+
+## Quality pass (v1.5)
+
+- **After the game:** the result shows moves played, hints used and pieces lost, and **Review game** steps through it from the start. The review controls have ‹ › buttons for phones and no longer cover the board.
+- **Phones held sideways:** the board fits the screen with the panel beside it, and the rules and result scroll with **Got it** always in reach. Before this, the first-game rules ran off a sideways phone and could not be closed by tapping.
+- **Saves:** the browser's Back and Forward return to your game, and the hint count survives a reload.
+- **Fixes:** opening the rules after a game no longer brings the result back, and a bot worker that fails to load no longer hangs the game.
 
 ## Run it locally
 
